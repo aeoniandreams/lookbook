@@ -2442,14 +2442,12 @@
       workingThumbnailIds = [];
       workingTodoImageIds = [];
       editModal.classList.add('hidden');
-      // 수정으로 들어온 경우엔 수정 버튼을 누르며 닫았던 카드 창을, 방금 저장한
-      // 내용으로 다시 열어 바로 확인할 수 있게 한다(새 카드는 열어둔 창이 없었다).
-      if (existing) {
-        viewModal.dataset.blockId = block.id;
-        renderViewModalContent(block);
-        viewModal.classList.remove('hidden');
-        icons();
-      }
+      // 저장한 카드(수정이든 새 카드든)를 방금 저장한 내용 그대로 카드 창으로
+      // 열어, 목록으로 돌아가 다시 열지 않고 바로 확인할 수 있게 한다.
+      viewModal.dataset.blockId = block.id;
+      renderViewModalContent(block);
+      viewModal.classList.remove('hidden');
+      icons();
       toast('저장했어요.');
     } catch (err) {
       console.error(err);
