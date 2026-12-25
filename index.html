@@ -251,17 +251,18 @@
   </div>
 </div>
 
-<!-- 관리자 모드 비밀번호 확인 -->
-<div id="adminPasswordModal" class="modal-overlay hidden">
+<!-- 관리자 모드 로그인 안내 (LOGIN을 누르면 구글 로그인 창이 뜬다) -->
+<div id="adminLoginModal" class="modal-overlay hidden">
   <div class="modal modal-sm">
-    <button class="modal-close" data-close-admin-password><i data-lucide="x"></i></button>
     <div class="auth-box">
       <i data-lucide="shield-check"></i>
       <h1>관리자 모드</h1>
-      <p>관리자 비밀번호를 입력해 주세요</p>
-      <input type="password" id="adminPasswordInput" placeholder="비밀번호" autocomplete="current-password">
-      <button id="adminPasswordSubmitBtn" class="primary-btn">확인</button>
-      <p id="adminPasswordError" class="auth-error hidden"></p>
+      <p>관리자(@aeoniandreams)외에는 접근이 불가능합니다.</p>
+      <div class="admin-login-actions">
+        <button type="button" id="adminLoginCancelBtn" class="secondary-btn">CANCEL</button>
+        <button type="button" id="adminLoginSubmitBtn" class="primary-btn">LOGIN</button>
+      </div>
+      <p id="adminLoginError" class="auth-error hidden"></p>
     </div>
   </div>
 </div>

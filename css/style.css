@@ -605,6 +605,10 @@ body.is-reordering { -webkit-user-select: none; user-select: none; }
 
 .auth-box .primary-btn { width: 100%; justify-content: center; padding: 11px; }
 
+.admin-login-actions { display: flex; gap: 10px; width: 100%; }
+.admin-login-actions .secondary-btn,
+.admin-login-actions .primary-btn { flex: 1; justify-content: center; padding: 11px; letter-spacing: 0.5px; }
+
 .auth-error {
   color: var(--danger);
   font-size: 12px;

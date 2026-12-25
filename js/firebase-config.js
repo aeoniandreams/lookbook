@@ -17,21 +17,41 @@ window.FIREBASE_CONFIG = {
 // 아래 관리자 계정에게만 허용하도록 막아주세요.
 window.FIREBASE_AUTH_EMAIL = "user@gmail.com";
 
-// 관리자 모드 비밀번호도 같은 방식으로, 위 계정과는 "별도의" 이메일/비밀번호
-// 사용자로 관리해요. 사이드바에서 관리자 모드로 전환할 때 입력한 비밀번호를
-// 이 계정으로 실제 로그인해서 확인하고, 카드 저장/삭제도 전부 이 계정을 통해
-// 나가요. Firestore 보안 규칙에서 쓰기(write)를 이 이메일로 로그인된 경우만
-// 허용하도록 설정해야 실제로 안전해져요 (콘솔 → Firestore Database → Rules).
-// blocks/home처럼 컬렉션이 늘어날 때마다 규칙을 일일이 늘리지 않도록,
-// 데이터베이스 전체에 대해 한 번에 허용하는 편이 관리하기 편해요:
+// 관리자 모드는 비밀번호가 아니라 구글 로그인으로 들어가요. 사이드바 하단의
+// 아이디를 누르면 안내창이 뜨고, LOGIN을 누르면 구글 로그인 창이 열려요. 아래
+// 이메일의 구글 계정으로 로그인했을 때만 관리자 모드가 되고(다른 구글 계정은
+// 바로 로그아웃돼요), 카드 저장/삭제도 전부 이 계정을 통해 나가요.
+// 미리 해둬야 하는 것 (Firebase 콘솔):
+//   1) Authentication > 로그인 방법(Sign-in method)에서 Google 사용 설정
+//   2) Authentication > 설정 > 승인된 도메인에 사이트 주소(예: aeoniandreams.github.io) 추가
+//   3) Firestore Database > 규칙(Rules)에 아래 내용 게시. 읽기는 공용 계정과 관리자
+//      계정만 허용해서, 구글 로그인을 켠 뒤에도 아무 구글 계정으로 내용을 읽지 못하게 하고,
+//      쓰기는 관리자 계정(이메일 인증된 구글 계정)에게만 허용해요.
 //
 //   rules_version = '2';
 //   service cloud.firestore {
 //     match /databases/{database}/documents {
+//       function isMember() {
+//         return request.auth != null
+//           && request.auth.token.email in ["user@gmail.com", "aeoniandreams@gmail.com"];
+//       }
+//       function isAdmin() {
+//         return request.auth != null
+//           && request.auth.token.email == "aeoniandreams@gmail.com"
+//           && request.auth.token.email_verified == true;
+//       }
+//       match /blocks/{blockId} {
+//         allow get: if isMember() || resource.data.shared == true;
+//         allow list: if isMember();
+//         allow write: if isAdmin();
+//       }
+//       match /cardPreviews/{blockId} {
+//         allow read: if true;
+//         allow write: if isAdmin();
+//       }
 //       match /{document=**} {
-//         allow read: if request.auth != null;
-//         allow write: if request.auth != null
-//                      && request.auth.token.email == "aeoniandreams@gmail.com";
+//         allow read: if isMember();
+//         allow write: if isAdmin();
 //       }
 //     }
 //   }

@@ -1,23 +1,30 @@
 // Firebase 연동 + 비밀번호 입장 화면 제어.
 // 외부 CDN(gstatic.com)이 특정 네트워크/확장 프로그램에서 차단되거나 404가
-// 나는 경우가 있어서, Firebase SDK(app+auth+firestore)를 esbuild로 한 파일로
-// 묶어 js/vendor/firebase-bundle.js에 직접 포함시켰습니다. 외부 요청 없이
-// 저장소 안의 파일만으로 동작합니다.
+// 나는 경우가 있어서, Firebase 공식 SDK 파일(12.19.0 버전의 firebase-app/
+// firebase-auth/firebase-firestore)을 gstatic.com에서 받아 js/vendor/에 그대로
+// 넣어두었습니다(파일 안의 firebase-app.js 불러오는 주소만 이 폴더 기준으로
+// 바꿨어요). 외부 요청 없이 저장소 안의 파일만으로 동작합니다.
 import {
-  initializeApp,
+  initializeApp
+} from "./vendor/firebase-app.js";
+import {
   getAuth,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
   signOut,
   onAuthStateChanged,
   setPersistence,
-  browserLocalPersistence,
+  browserLocalPersistence
+} from "./vendor/firebase-auth.js";
+import {
   getFirestore,
   collection,
   doc,
   setDoc,
   deleteDoc,
   onSnapshot
-} from "./vendor/firebase-bundle.js";
+} from "./vendor/firebase-firestore.js";
 
 const AUTH_EMAIL = window.FIREBASE_AUTH_EMAIL;
 const ADMIN_EMAIL = window.FIREBASE_ADMIN_EMAIL;
@@ -105,20 +112,30 @@ try {
   console.error("[Lookbook] 관리자 계정용 보조 앱 초기화에 실패했어요:", err);
 }
 
-async function verifyAdminPassword(password) {
+function isAdminUser(user) {
+  return !!user && !!ADMIN_EMAIL && user.email === ADMIN_EMAIL && user.emailVerified === true;
+}
+
+// 관리자 모드는 구글 로그인으로만 들어간다. 구글 계정은 아무나 가지고 있으니,
+// 로그인에 성공했더라도 그 계정이 관리자(ADMIN_EMAIL)가 아니면 바로 로그아웃시킨다.
+// (setPersistence를 여기서 부르지 않는 건 일부러다 — 팝업은 클릭 직후에 열려야
+// 브라우저가 막지 않는데, 그 앞에 비동기 작업이 끼면 막힐 수 있다. 브라우저용
+// getAuth의 기본 저장 방식이 이미 새로고침해도 유지되는 방식이다.)
+async function loginAdminWithGoogle() {
   if (!adminAuth || !ADMIN_EMAIL) {
     console.error("[Lookbook] 관리자 계정이 설정되지 않았어요. firebase-config.js의 FIREBASE_ADMIN_EMAIL을 확인해주세요.");
     return { ok: false, code: "admin/not-configured" };
   }
-  if (!password) return { ok: false, code: null };
   try {
-    await setPersistence(adminAuth, browserLocalPersistence);
-    await signInWithEmailAndPassword(adminAuth, ADMIN_EMAIL, password);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ login_hint: ADMIN_EMAIL, prompt: "select_account" });
+    const result = await signInWithPopup(adminAuth, provider);
+    if (!isAdminUser(result.user)) {
+      await signOut(adminAuth);
+      return { ok: false, code: "admin/not-admin" };
+    }
     return { ok: true };
   } catch (err) {
-    // 실패 원인(계정 없음/비밀번호 틀림/네트워크 오류 등)을 콘솔에 남겨서
-    // "비밀번호가 틀렸다"는 화면 문구만으로는 알 수 없는 원인도 디버깅할 수
-    // 있게 한다.
     console.error("[Lookbook] 관리자 로그인 실패:", err && err.code, err);
     return { ok: false, code: err && err.code };
   }
@@ -138,6 +155,12 @@ async function logoutAdmin() {
 window.__adminAuthState = null; // null = 아직 확인 전
 if (adminAuth) {
   onAuthStateChanged(adminAuth, (user) => {
+    // 관리자 계정이 아닌 구글 계정이 (직접 SDK를 불러 로그인하는 식으로) 이
+    // 세션에 들어와 있어도 관리자 모드로 보이지 않게 하고, 세션도 걷어낸다.
+    if (user && !isAdminUser(user)) {
+      signOut(adminAuth).catch(() => {});
+      user = null;
+    }
     window.__adminAuthState = !!user;
     window.dispatchEvent(new CustomEvent("admin-auth-changed", { detail: { isAdmin: !!user } }));
   });
@@ -205,7 +228,7 @@ window.LookbookFirebase = {
   removeBlock,
   subscribeHomeImages,
   saveHomeImages,
-  verifyAdminPassword,
+  loginAdminWithGoogle,
   logoutAdmin
 };
 

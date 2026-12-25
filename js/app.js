@@ -90,10 +90,10 @@
   const sidebarUsernameBtn = $('#sidebarUsernameBtn');
   const sidebarAdminBadge = $('#sidebarAdminBadge');
   const sidebarLogoutBtn = $('#sidebarLogoutBtn');
-  const adminPasswordModal = $('#adminPasswordModal');
-  const adminPasswordInput = $('#adminPasswordInput');
-  const adminPasswordError = $('#adminPasswordError');
-  const adminPasswordSubmitBtn = $('#adminPasswordSubmitBtn');
+  const adminLoginModal = $('#adminLoginModal');
+  const adminLoginError = $('#adminLoginError');
+  const adminLoginCancelBtn = $('#adminLoginCancelBtn');
+  const adminLoginSubmitBtn = $('#adminLoginSubmitBtn');
 
   function icons() {
     if (window.lucide) lucide.createIcons();
@@ -281,55 +281,60 @@
   });
   syncAdminUIFromGlobal();
 
-  function openAdminPasswordModal() {
-    adminPasswordInput.value = '';
-    adminPasswordError.classList.add('hidden');
-    adminPasswordModal.classList.remove('hidden');
-    adminPasswordInput.focus();
+  function openAdminLoginModal() {
+    adminLoginError.classList.add('hidden');
+    adminLoginSubmitBtn.disabled = false;
+    adminLoginModal.classList.remove('hidden');
   }
 
-  function closeAdminPasswordModal() {
-    adminPasswordModal.classList.add('hidden');
+  function closeAdminLoginModal() {
+    adminLoginModal.classList.add('hidden');
   }
 
   function describeAdminAuthError(code) {
     switch (code) {
-      case 'auth/invalid-credential':
-      case 'auth/wrong-password':
-      case 'auth/user-not-found':
-        return '비밀번호가 올바르지 않아요.';
-      case 'auth/too-many-requests':
-        return '시도가 너무 많아요. 잠시 후 다시 시도해주세요.';
+      case 'auth/popup-closed-by-user':
+      case 'auth/cancelled-popup-request':
+        return ''; // 사용자가 로그인 창을 직접 닫은 것 — 안내할 오류가 아니다
+      case 'auth/popup-blocked':
+        return '로그인 창이 브라우저에 막혔어요. 팝업을 허용한 뒤 다시 눌러주세요.';
       case 'auth/network-request-failed':
         return '네트워크 오류예요. 인터넷 연결을 확인해주세요.';
+      case 'auth/unauthorized-domain':
+        return '이 주소에서는 구글 로그인이 허용되지 않았어요. Firebase 콘솔의 승인된 도메인에 이 사이트 주소를 추가해주세요.';
+      case 'auth/operation-not-allowed':
+        return '구글 로그인이 아직 켜져 있지 않아요. Firebase 콘솔 > Authentication > 로그인 방법에서 Google을 사용 설정해주세요.';
+      case 'admin/not-admin':
+        return '관리자(@aeoniandreams) 계정이 아니에요.';
       case 'admin/not-configured':
         return '관리자 계정이 설정되지 않았어요. js/firebase-config.js의 FIREBASE_ADMIN_EMAIL을 확인해주세요.';
       default:
-        return code ? `확인에 실패했어요. (${code})` : '비밀번호를 입력해주세요.';
+        return `로그인에 실패했어요. (${code || 'unknown'})`;
     }
   }
 
-  async function trySubmitAdminPassword() {
-    const password = adminPasswordInput.value;
-    if (!password) return;
-    adminPasswordSubmitBtn.disabled = true;
-    adminPasswordError.classList.add('hidden');
+  async function trySubmitAdminLogin() {
+    adminLoginSubmitBtn.disabled = true;
+    adminLoginError.classList.add('hidden');
     try {
-      const result = await LookbookFirebase.verifyAdminPassword(password);
+      const result = await LookbookFirebase.loginAdminWithGoogle();
       if (result.ok) {
         // 실제 관리자 로그인이 곧 admin-auth-changed 이벤트로 UI에 반영된다.
-        closeAdminPasswordModal();
+        closeAdminLoginModal();
         toast('관리자 모드로 전환됐어요.');
       } else {
-        adminPasswordError.textContent = describeAdminAuthError(result.code);
-        adminPasswordError.classList.remove('hidden');
+        const message = describeAdminAuthError(result.code);
+        if (message) {
+          adminLoginError.textContent = message;
+          adminLoginError.classList.remove('hidden');
+        }
       }
     } catch (err) {
       console.error(err);
-      adminPasswordError.textContent = '확인 중 오류가 발생했어요. 네트워크를 확인해주세요.';
-      adminPasswordError.classList.remove('hidden');
+      adminLoginError.textContent = '로그인 중 오류가 발생했어요. 네트워크를 확인해주세요.';
+      adminLoginError.classList.remove('hidden');
     } finally {
-      adminPasswordSubmitBtn.disabled = false;
+      adminLoginSubmitBtn.disabled = false;
     }
   }
 
@@ -341,20 +346,15 @@
       toast('유저 모드로 전환됩니다');
       setTimeout(() => { LookbookFirebase.logoutAdmin(); }, 2200);
     } else {
-      openAdminPasswordModal();
+      openAdminLoginModal();
     }
   });
 
-  adminPasswordModal.querySelectorAll('[data-close-admin-password]').forEach(btn => {
-    btn.addEventListener('click', closeAdminPasswordModal);
+  adminLoginCancelBtn.addEventListener('click', closeAdminLoginModal);
+  adminLoginModal.addEventListener('click', e => {
+    if (e.target === adminLoginModal) closeAdminLoginModal();
   });
-  adminPasswordModal.addEventListener('click', e => {
-    if (e.target === adminPasswordModal) closeAdminPasswordModal();
-  });
-  adminPasswordSubmitBtn.addEventListener('click', trySubmitAdminPassword);
-  adminPasswordInput.addEventListener('keydown', e => {
-    if (e.key === 'Enter') trySubmitAdminPassword();
-  });
+  adminLoginSubmitBtn.addEventListener('click', trySubmitAdminLogin);
 
   sidebarLogoutBtn.addEventListener('click', () => {
     // 관리자 모드에서는 먼저 유저 모드로만 내려가고, 유저 모드에서 한 번 더
@@ -2485,7 +2485,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!imageLightbox.classList.contains('hidden')) closeImageLightbox();
-    else if (!adminPasswordModal.classList.contains('hidden')) closeAdminPasswordModal();
+    else if (!adminLoginModal.classList.contains('hidden')) closeAdminLoginModal();
     else if (!homeEditModal.classList.contains('hidden')) requestCloseHomeEditModal();
     else if (!editModal.classList.contains('hidden')) requestCloseEditModal();
     else if (!viewModal.classList.contains('hidden')) requestCloseViewModal();
