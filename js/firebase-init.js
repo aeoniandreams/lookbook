@@ -150,9 +150,48 @@ async function logoutAdmin() {
   }
 }
 
+// 관리자 로그인은 마지막으로 접속한 때부터 90일이 지나면 자동으로 풀린다(그 안에
+// 다시 들어오면 그때부터 90일을 새로 센다). 로그인 자체는 Firebase가 기기에 보관하고,
+// 여기서는 "마지막 접속 시각"만 따로 적어둔다. 편의/방치 방지용일 뿐 보안 장치가
+// 아니다 — 실제 쓰기 권한은 Firestore 보안 규칙이 막는다. 저장 이름에 사이트 이름을
+// 넣은 건, 같은 github.io 주소 아래의 다른 사이트와 기간이 섞이지 않게 하려는 것.
+const ADMIN_LAST_SEEN_KEY = "lookbook.admin.lastSeen";
+const ADMIN_LOGIN_DAYS = 90;
+const adminLoginStore = {
+  since() {
+    try {
+      const v = Number(localStorage.getItem(ADMIN_LAST_SEEN_KEY));
+      return v > 0 ? v : 0;
+    } catch (e) {
+      return 0;
+    }
+  },
+  expired() {
+    const t = this.since();
+    return t > 0 && Date.now() - t >= ADMIN_LOGIN_DAYS * 86400000;
+  },
+  start() {
+    try {
+      localStorage.setItem(ADMIN_LAST_SEEN_KEY, String(Date.now()));
+    } catch (e) {}
+  },
+  clear() {
+    try {
+      localStorage.removeItem(ADMIN_LAST_SEEN_KEY);
+    } catch (e) {}
+  }
+};
+
 // app.js가 이 이벤트를 늦게 구독하더라도 놓치지 않도록, 마지막 상태를
 // window에도 같이 남겨둔다(app.js는 구독 직후 이 값으로 한 번 동기화한다).
 window.__adminAuthState = null; // null = 아직 확인 전
+
+// 탭을 열어 둔 채 며칠이 지난 경우를 위해, 화면이 다시 보일 때도 확인한다.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !adminAuth || !adminAuth.currentUser) return;
+  if (adminLoginStore.expired()) signOut(adminAuth).catch(() => {});
+  else adminLoginStore.start();
+});
 if (adminAuth) {
   onAuthStateChanged(adminAuth, (user) => {
     // 관리자 계정이 아닌 구글 계정이 (직접 SDK를 불러 로그인하는 식으로) 이
@@ -160,6 +199,18 @@ if (adminAuth) {
     if (user && !isAdminUser(user)) {
       signOut(adminAuth).catch(() => {});
       user = null;
+    }
+    if (user && adminLoginStore.expired()) {
+      signOut(adminAuth).catch(() => {});
+      user = null;
+    }
+    if (user) {
+      adminLoginStore.start();
+      // 브라우저의 저장 공간 정리로 로그인이 지워지지 않도록 "이 사이트 데이터는
+      // 보존해 달라"고 요청한다(브라우저가 거절해도 문제는 없다).
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    } else {
+      adminLoginStore.clear();
     }
     window.__adminAuthState = !!user;
     window.dispatchEvent(new CustomEvent("admin-auth-changed", { detail: { isAdmin: !!user } }));
