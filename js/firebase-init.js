@@ -150,13 +150,13 @@ async function logoutAdmin() {
   }
 }
 
-// 관리자 로그인은 마지막으로 접속한 때부터 90일이 지나면 자동으로 풀린다(그 안에
-// 다시 들어오면 그때부터 90일을 새로 센다). 로그인 자체는 Firebase가 기기에 보관하고,
+// 관리자 로그인은 마지막으로 접속한 때부터 50일이 지나면 자동으로 풀린다(그 안에
+// 다시 들어오면 그때부터 50일을 새로 센다). 로그인 자체는 Firebase가 기기에 보관하고,
 // 여기서는 "마지막 접속 시각"만 따로 적어둔다. 편의/방치 방지용일 뿐 보안 장치가
 // 아니다 — 실제 쓰기 권한은 Firestore 보안 규칙이 막는다. 저장 이름에 사이트 이름을
 // 넣은 건, 같은 github.io 주소 아래의 다른 사이트와 기간이 섞이지 않게 하려는 것.
 const ADMIN_LAST_SEEN_KEY = "lookbook.admin.lastSeen";
-const ADMIN_LOGIN_DAYS = 90;
+const ADMIN_LOGIN_DAYS = 50;
 const adminLoginStore = {
   since() {
     try {
