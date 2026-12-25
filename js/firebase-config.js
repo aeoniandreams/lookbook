@@ -15,7 +15,7 @@ window.FIREBASE_CONFIG = {
 // 여기에 적어주세요. (이메일 자체는 화면에 노출되지 않고, 코드 안에서만 쓰여요)
 // 이 계정은 "읽기 전용" 권한만 가져요 — Firestore 보안 규칙에서 쓰기는
 // 아래 관리자 계정에게만 허용하도록 막아주세요.
-window.FIREBASE_AUTH_EMAIL = "user@gmail.com";
+window.FIREBASE_AUTH_EMAIL = "my.ae0niandreams@gmail.com";
 
 // 관리자 모드는 비밀번호가 아니라 구글 로그인으로 들어가요. 사이드바 하단의
 // 아이디를 누르면 안내창이 뜨고, LOGIN을 누르면 구글 로그인 창이 열려요. 아래
@@ -33,11 +33,11 @@ window.FIREBASE_AUTH_EMAIL = "user@gmail.com";
 //     match /databases/{database}/documents {
 //       function isMember() {
 //         return request.auth != null
-//           && request.auth.token.email in ["user@gmail.com", "aeoniandreams@gmail.com"];
+//           && request.auth.token.email in ["my.ae0niandreams@gmail.com", "baekchan126@gmail.com"];
 //       }
 //       function isAdmin() {
 //         return request.auth != null
-//           && request.auth.token.email == "aeoniandreams@gmail.com"
+//           && request.auth.token.email == "baekchan126@gmail.com"
 //           && request.auth.token.email_verified == true;
 //       }
 //       match /blocks/{blockId} {
@@ -55,4 +55,4 @@ window.FIREBASE_AUTH_EMAIL = "user@gmail.com";
 //       }
 //     }
 //   }
-window.FIREBASE_ADMIN_EMAIL = "aeoniandreams@gmail.com";
+window.FIREBASE_ADMIN_EMAIL = "baekchan126@gmail.com";
