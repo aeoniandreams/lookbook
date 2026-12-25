@@ -161,11 +161,6 @@ if (adminAuth) {
       signOut(adminAuth).catch(() => {});
       user = null;
     }
-    // 관리자 로그인이 브라우저의 저장 공간 정리로 지워지지 않도록 "이 사이트
-    // 데이터는 보존해 달라"고 요청한다(브라우저가 거절할 수도 있고, 그래도 문제는 없다).
-    if (user && navigator.storage && navigator.storage.persist) {
-      navigator.storage.persist().catch(() => {});
-    }
     window.__adminAuthState = !!user;
     window.dispatchEvent(new CustomEvent("admin-auth-changed", { detail: { isAdmin: !!user } }));
   });
